@@ -7,6 +7,9 @@ bin/*.log
 bin/.DS_Store
 .vs/
 .vscode/
+__pycache__/
+tools/__pycache__/
+tools/models/*.task
 *.user
 *.suo
 *.opensdf

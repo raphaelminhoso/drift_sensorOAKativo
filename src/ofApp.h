@@ -1,6 +1,7 @@
 #pragma once
 
 #include "ofMain.h"
+#include "SensorAimReceiver.h"
 #include "ofxAssimpModelLoader.h"
 #include <mutex>
 
@@ -184,6 +185,7 @@ class ofApp : public ofBaseApp{
 		void spawnInitialMeteors();
 		void startNextWave();
 		void triggerSound(int type, float intensity = 1.0f, float pan = 0.5f);
+		void updateSensorAim(float dt);
 
 		ofVideoPlayer backgroundVideo;
 		ofImage introImage;
@@ -201,6 +203,7 @@ class ofApp : public ofBaseApp{
 		ofLight keyLight;
 		ofSoundStream soundStream;
 		ofSoundPlayer backgroundMusic;
+		SensorAimReceiver sensorAimReceiver;
 		ofTrueTypeFont startButtonFont;
 		ofTrueTypeFont warningTitleFont;
 		ofTrueTypeFont warningSubtitleFont;
@@ -225,12 +228,12 @@ class ofApp : public ofBaseApp{
 		int impacts = 0;
 		int wave = 1;
 		int destroyedInWave = 0;
-		int meteorsPerWave = 4;
-		int activeMeteorCount = 8;
+		int meteorsPerWave = 3;
+		int activeMeteorCount = 6;
 		float dwellToExplode = 0.45f;
 		float nearZ = 720.0f;
 		float farZ = -1900.0f;
-		float speedMultiplier = 1.08f;
+		float speedMultiplier = 0.92f;
 		float gameTimer = 0.0f;
 		float targetGameplaySeconds = 30.0f;
 		float aimAssistRadius = 250.0f;
@@ -258,6 +261,7 @@ class ofApp : public ofBaseApp{
 		float speedBoostTimer = 0.0f;
 		float heavyShotTimer = 0.0f;
 		float powerUpNoticeTimer = 0.0f;
+		float sensorAimBlend = 0.0f;
 		float backgroundFrameRate = 8.0f;
 		int audioSampleRate = 44100;
 		int bossHealth = 24;
@@ -290,5 +294,6 @@ class ofApp : public ofBaseApp{
 		bool tutorialHeaderFontLoaded = false;
 		bool tutorialBodyFontLoaded = false;
 		bool hasAssistedTarget = false;
+		bool sensorAimWasSpecial = false;
 		ofVec3f bossWorldPosition() const;
 };

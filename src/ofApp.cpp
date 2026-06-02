@@ -53,6 +53,9 @@ void ofApp::setup(){
 
 	mousePosition.set(ofGetWidth() * 0.5f, ofGetHeight() * 0.5f);
 	aimPosition = mousePosition;
+	if (!sensorAimReceiver.setup(5055)) {
+		ofLogWarning("SensorAim") << "Nao foi possivel abrir UDP 5055: " << sensorAimReceiver.statusText();
+	}
 
 	introImage.load("BG_tela_into.png");
 	tutorialImage.load("TELA_tutorial.jpg");
@@ -214,6 +217,7 @@ void ofApp::createBossCyberpunkTexture() {
 //--------------------------------------------------------------
 void ofApp::update(){
 	const float dt = ofGetLastFrameTime();
+	updateSensorAim(dt);
 	if (backgroundVideo.isLoaded()) {
 		backgroundVideo.update();
 	}
@@ -440,6 +444,7 @@ void ofApp::exit(){
 	if (backgroundMusicLoaded) {
 		backgroundMusic.stop();
 	}
+	sensorAimReceiver.close();
 	soundStream.close();
 	backgroundVideo.stop();
 }
@@ -655,8 +660,8 @@ void ofApp::resetGame() {
 	impacts = 0;
 	wave = 1;
 	destroyedInWave = 0;
-	meteorsPerWave = 4;
-	speedMultiplier = 1.0f;
+	meteorsPerWave = 3;
+	speedMultiplier = 0.92f;
 	gameTimer = 0.0f;
 	targetGameplaySeconds = 30.0f;
 	damageFlash = 0.0f;
@@ -711,9 +716,9 @@ void ofApp::resetMeteor(Meteor& meteor, bool startFar) {
 	meteor.position.set(ofRandom(-spreadX, spreadX), ofRandom(-spreadY, spreadY), z);
 	meteor.drift.set(ofRandom(-42.0f, 42.0f), ofRandom(-18.0f, 18.0f), 0);
 	meteor.radius = meteor.heavy ? ofRandom(58.0f, 86.0f) : ofRandom(24.0f, 62.0f);
-	meteor.speed = meteor.heavy ? ofRandom(82.0f, 138.0f) + wave * 3.2f : ofRandom(205.0f, 340.0f) + wave * 8.0f;
-	meteor.acceleration = meteor.heavy ? ofRandom(6.0f, 22.0f) + wave * 1.0f : ofRandom(20.0f, 76.0f) + wave * 2.4f;
-	meteor.maxSpeed = meteor.heavy ? ofRandom(190.0f, 315.0f) + wave * 6.5f : ofRandom(455.0f, 710.0f) + wave * 14.0f;
+	meteor.speed = meteor.heavy ? ofRandom(68.0f, 112.0f) + wave * 2.4f : ofRandom(158.0f, 265.0f) + wave * 5.6f;
+	meteor.acceleration = meteor.heavy ? ofRandom(4.0f, 16.0f) + wave * 0.7f : ofRandom(14.0f, 52.0f) + wave * 1.7f;
+	meteor.maxSpeed = meteor.heavy ? ofRandom(155.0f, 255.0f) + wave * 4.8f : ofRandom(350.0f, 560.0f) + wave * 9.5f;
 	meteor.surgeStrength = meteor.heavy ? ofRandom(0.05f, 0.22f) : ofRandom(0.22f, 0.86f);
 	meteor.surgeFrequency = meteor.heavy ? ofRandom(0.7f, 1.4f) : ofRandom(1.4f, 3.6f);
 	meteor.motionPhase = ofRandom(TWO_PI);
@@ -2075,6 +2080,8 @@ void ofApp::drawHud() {
 	ofDrawBitmapString(string("TIRO x2 ") + ofToString(heavyShotTimer, 1) + "s", effectX + 14.0f, effectY + 70.0f);
 	ofSetColor(powerCharge >= 100.0f ? ofColor(255, 230, 70) : ofColor(70, 75, 95));
 	ofDrawBitmapString(powerCharge >= 100.0f ? "ESPECIAL PRONTO" : "ESPECIAL CARREGANDO", effectX + 14.0f, effectY + 94.0f);
+	ofSetColor(sensorAimReceiver.hasHand() ? ofColor(75, 255, 135) : (sensorAimReceiver.isLocked() ? ofColor(255, 230, 70) : ofColor(70, 75, 95)));
+	ofDrawBitmapString("SENSOR " + sensorAimReceiver.statusText(), effectX + 118.0f, effectY + 94.0f);
 
 	if (powerUpNoticeTimer > 0.0f) {
 		const float alpha = ofMap(powerUpNoticeTimer, 0.0f, 2.2f, 0.0f, 255.0f, true);
@@ -2771,6 +2778,34 @@ void ofApp::collectPowerUp(PowerUp& powerUp) {
 	triggerSound(3, 1.1f, ofMap(screen.x, 0, ofGetWidth(), 0.1f, 0.9f, true));
 }
 
+void ofApp::updateSensorAim(float dt) {
+	sensorAimReceiver.update();
+
+	const bool sensorHasControl = sensorAimReceiver.hasHand() || sensorAimReceiver.isLocked();
+	if (sensorHasControl) {
+		const ofVec2f normalized = sensorAimReceiver.normalizedPosition();
+		const ofVec2f target(
+			ofClamp(normalized.x, 0.0f, 1.0f) * ofGetWidth(),
+			ofClamp(normalized.y, 0.0f, 1.0f) * ofGetHeight()
+		);
+
+		if (sensorAimReceiver.hasHand()) {
+			const float k = 1.0f - expf(-22.0f * dt);
+			mousePosition.interpolate(target, ofClamp(k, 0.0f, 1.0f));
+		} else {
+			// Se perder a mao, a mira fica cravada na ultima posicao valida.
+			mousePosition = target;
+		}
+		sensorAimBlend = ofClamp(sensorAimBlend + dt * 8.0f, 0.0f, 1.0f);
+	} else {
+		sensorAimBlend = ofClamp(sensorAimBlend - dt * 3.0f, 0.0f, 1.0f);
+	}
+
+	if (gameStarted && !paused && sensorAimReceiver.consumeSpecialTrigger()) {
+		activatePowerShot();
+	}
+}
+
 void ofApp::updateAimAssist(float dt) {
 	hasAssistedTarget = false;
 	assistedTarget = mousePosition;
@@ -3069,8 +3104,8 @@ void ofApp::explodeMeteor(Meteor& meteor) {
 void ofApp::startNextWave() {
 	wave++;
 	destroyedInWave = 0;
-	meteorsPerWave = std::min(4 + (wave - 1), 7);
-	speedMultiplier = std::min(1.0f + wave * 0.045f, 1.38f);
+	meteorsPerWave = std::min(3 + (wave - 1), 6);
+	speedMultiplier = std::min(0.88f + wave * 0.035f, 1.18f);
 	waveMessageTimer = 1.8f;
 	triggerSound(3, 0.8f, 0.5f);
 }
