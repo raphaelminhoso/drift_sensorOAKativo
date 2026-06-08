@@ -13,8 +13,12 @@ public:
 	bool hasRecentPacket(float timeoutSeconds = 2.0f) const;
 	bool hasHand() const;
 	bool isLocked() const;
+	bool isSpecialActive() const;
 	bool consumeSpecialTrigger();
 	ofVec2f normalizedPosition() const;
+	float depthMeters() const;
+	float confidence() const;
+	int packetCount() const;
 	std::string statusText() const;
 
 private:
@@ -29,6 +33,9 @@ private:
 	bool specialWasActive = false;
 	bool specialTriggered = false;
 	float lastPacketTime = -999.0f;
+	float lastConfidence = 0.0f;
+	float lastDepthMeters = 0.0f;
+	int packetsReceived = 0;
 	ofVec2f normalizedAim = {0.5f, 0.5f};
 	std::string lastStatus = "OFF";
 };

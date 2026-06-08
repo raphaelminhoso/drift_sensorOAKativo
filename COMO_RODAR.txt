@@ -1,0 +1,31 @@
+PASSO 1 - Instalar openFrameworks
+Clique duas vezes em:
+1_instalar_openframeworks.bat
+
+Ele baixa o openFrameworks 0.12.1 para Visual Studio 64-bit e instala em:
+C:\Users\AYA1\openFrameworks
+
+PASSO 2 - Compilar o jogo
+Clique duas vezes em:
+2_compilar_jogo.bat
+
+O executavel deve aparecer em:
+bin\
+
+Se o script pedir Visual Studio, instale o Visual Studio 2022 Community com:
+Desktop development with C++
+
+PASSO 3 - Instalar dependencias do sensor
+Clique duas vezes em:
+tools\install_sensor_dependencies.bat
+
+PASSO 4 - Ver a camera/tracking do sensor
+Clique duas vezes em:
+3_sensor_camera_tracking.bat
+
+O script tenta detectar o OAK automaticamente.
+
+Se o IP for outro, rode pelo terminal:
+3_sensor_camera_tracking.bat --oak-ip 192.168.x.x
+
+Durante o tracking, aperte q ou ESC para fechar a janela.

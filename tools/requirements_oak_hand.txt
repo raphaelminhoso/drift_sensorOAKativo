@@ -1,3 +1,5 @@
 depthai
 opencv-python
 mediapipe
+certifi
+numpy

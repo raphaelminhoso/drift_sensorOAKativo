@@ -6,8 +6,8 @@ int main( ){
 
 	//Use ofGLFWWindowSettings for more options like multi-monitor fullscreen
 	ofGLWindowSettings settings;
-	settings.setSize(1280, 720);
-	settings.windowMode = OF_WINDOW; //can also be OF_FULLSCREEN
+	settings.setSize(1920, 1200);
+	settings.windowMode = OF_FULLSCREEN;
 
 	auto window = ofCreateWindow(settings);
 

@@ -172,13 +172,18 @@ bool SensorAimReceiver::parseMessage(const std::string& message) {
 	const std::string& status = parts[0];
 	const float x = ofClamp(parseFloatOr(parts[1], normalizedAim.x), 0.0f, 1.0f);
 	const float y = ofClamp(parseFloatOr(parts[2], normalizedAim.y), 0.0f, 1.0f);
+	const float confidence = ofClamp(parseFloatOr(parts[3], lastConfidence), 0.0f, 1.0f);
 	const bool special = parseIntOr(parts[4], 0) != 0;
+	const float depth = parts.size() >= 7 ? parseFloatOr(parts[6], lastDepthMeters) : lastDepthMeters;
 
 	normalizedAim.set(x, y);
 	lastPacketTime = ofGetElapsedTimef();
-	handVisible = status == "HAND";
+	lastConfidence = confidence;
+	lastDepthMeters = depth;
+	packetsReceived++;
+	handVisible = status == "HAND" || status == "BODY";
 	lockOnLoss = status == "LOST";
-	lastStatus = handVisible ? "HAND" : (lockOnLoss ? "LOCK" : status);
+	lastStatus = handVisible ? status : (lockOnLoss ? "LOCK" : status);
 
 	specialActive = special && handVisible;
 	if (specialActive && !specialWasActive) {
@@ -204,6 +209,10 @@ bool SensorAimReceiver::isLocked() const {
 	return hasRecentPacket() && !handVisible && lockOnLoss;
 }
 
+bool SensorAimReceiver::isSpecialActive() const {
+	return hasRecentPacket() && specialActive;
+}
+
 bool SensorAimReceiver::consumeSpecialTrigger() {
 	const bool result = specialTriggered;
 	specialTriggered = false;
@@ -214,12 +223,27 @@ ofVec2f SensorAimReceiver::normalizedPosition() const {
 	return normalizedAim;
 }
 
+float SensorAimReceiver::depthMeters() const {
+	return lastDepthMeters;
+}
+
+float SensorAimReceiver::confidence() const {
+	return lastConfidence;
+}
+
+int SensorAimReceiver::packetCount() const {
+	return packetsReceived;
+}
+
 std::string SensorAimReceiver::statusText() const {
 	if (!ready) {
 		return lastStatus;
 	}
 	if (!hasRecentPacket()) {
 		return "WAITING";
+	}
+	if (handVisible && lastDepthMeters > 0.0f) {
+		return lastStatus + " " + ofToString(lastDepthMeters, 2) + "m";
 	}
 	return lastStatus;
 }

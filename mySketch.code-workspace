@@ -4,7 +4,7 @@
 			"path": "."
 		},
 		{
-			"path": "${workspaceRoot}/../../../../libs/openFrameworks"
+			"path": "${workspaceRoot}/../../../libs/openFrameworks"
 		}
 	],
 	"openFrameworksProjectGeneratorVersion": "0.104.0",

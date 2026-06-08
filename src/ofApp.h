@@ -54,7 +54,7 @@ class ofApp : public ofBaseApp{
 			ofVec2f end;
 			ofColor color;
 			float age = 0.0f;
-			float duration = 0.38f;
+			float duration = 0.26f;
 		};
 
 		struct Particle {
@@ -153,7 +153,11 @@ class ofApp : public ofBaseApp{
 		void drawParticles();
 		void drawMissiles();
 		void drawCrosshair();
+		void drawPlayerActionArea();
 		void drawHud();
+		void loadPlayerShipTuning();
+		void savePlayerShipTuning() const;
+		void adjustPlayerShip(float dx, float dy, float dz, float dScale);
 		void drawBossHud();
 		void drawBossWarningOverlay();
 		void drawBossDeathGlitchOverlay();
@@ -166,6 +170,8 @@ class ofApp : public ofBaseApp{
 		float hitRadiusFor(const Meteor& meteor) const;
 		bool isMouseOver(const Meteor& meteor) const;
 		ofVec2f screenPositionFor(const Meteor& meteor) const;
+		ofVec2f playerActionCenter() const;
+		bool isInPlayerActionArea(const ofVec2f& screen) const;
 		ofVec2f bossScreenPosition() const;
 		ofVec2f shipScreenPosition() const;
 		void launchMissileAt(const Meteor& meteor);
@@ -194,6 +200,7 @@ class ofApp : public ofBaseApp{
 		ofImage victoryImage;
 		ofImage backgroundStill;
 		ofImage bossProceduralTexture;
+		ofImage specialReadyAlertImage;
 		vector<ofImage> backgroundFrames;
 		ofImage crosshairImage;
 		ofxAssimpModelLoader meteorModel;
@@ -230,7 +237,7 @@ class ofApp : public ofBaseApp{
 		int destroyedInWave = 0;
 		int meteorsPerWave = 3;
 		int activeMeteorCount = 6;
-		float dwellToExplode = 0.45f;
+		float dwellToExplode = 0.46f;
 		float nearZ = 720.0f;
 		float farZ = -1900.0f;
 		float speedMultiplier = 0.92f;
@@ -238,6 +245,11 @@ class ofApp : public ofBaseApp{
 		float targetGameplaySeconds = 30.0f;
 		float aimAssistRadius = 250.0f;
 		float aimAssistStrength = 0.58f;
+		float playerActionHalfWidth = 310.0f;
+		float playerActionHalfHeight = 1200.0f;
+		float sensorShipResponse = 42.0f;
+		float sensorAimResponse = 12.0f;
+		float sensorTargetBlend = 0.82f;
 		float damageFlash = 0.0f;
 		float screenShake = 0.0f;
 		float waveMessageTimer = 1.8f;
@@ -261,6 +273,15 @@ class ofApp : public ofBaseApp{
 		float speedBoostTimer = 0.0f;
 		float heavyShotTimer = 0.0f;
 		float powerUpNoticeTimer = 0.0f;
+		float tutorialTimer = 0.0f;
+		float tutorialDuration = 8.0f;
+		float playerShipOffsetX = 0.0f;
+		float playerShipOffsetY = -60.0f;
+		float playerShipOffsetZ = 0.0f;
+		float playerShipScale = 1.0f;
+		float playerShipTuningNoticeTimer = 0.0f;
+		float sensorShipOffsetX = 0.0f;
+		float sensorShipOffsetY = 0.0f;
 		float sensorAimBlend = 0.0f;
 		float backgroundFrameRate = 8.0f;
 		int audioSampleRate = 44100;

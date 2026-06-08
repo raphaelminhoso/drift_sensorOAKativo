@@ -1,13 +1,48 @@
 #include "ofApp.h"
+#include <sstream>
+
+namespace {
+	const int POWERUP_SHIELD = 0;
+	const int POWERUP_LIFE = 1;
+	const int POWERUP_HEAVY_SHOT = 2;
+	const int POWERUP_SPECIAL_CHARGE = 3;
+
+	ofColor powerUpColorForType(int type) {
+		if (type == POWERUP_SHIELD) {
+			return ofColor(75, 255, 130);
+		}
+		if (type == POWERUP_LIFE) {
+			return ofColor(255, 75, 210);
+		}
+		if (type == POWERUP_HEAVY_SHOT) {
+			return ofColor(255, 225, 65);
+		}
+		return ofColor(170, 75, 255);
+	}
+
+	string powerUpLabelForType(int type) {
+		if (type == POWERUP_SHIELD) {
+			return "ESCUDO";
+		}
+		if (type == POWERUP_LIFE) {
+			return "VIDA";
+		}
+		if (type == POWERUP_HEAVY_SHOT) {
+			return "TIRO";
+		}
+		return "ESPECIAL";
+	}
+}
 
 //--------------------------------------------------------------
 void ofApp::setup(){
 	ofSetFrameRate(60);
-	ofSetVerticalSync(true);
+	ofSetVerticalSync(false);
 	ofEnableDepthTest();
 	ofEnableAlphaBlending();
-	ofSetCircleResolution(64);
+	ofSetCircleResolution(44);
 	ofBackground(0);
+	loadPlayerShipTuning();
 
 	ofSoundStreamSettings audioSettings;
 	auto audioDevices = soundStream.getMatchingDevices("default");
@@ -21,13 +56,33 @@ void ofApp::setup(){
 	audioSettings.bufferSize = 512;
 	soundStream.setup(audioSettings);
 
-	backgroundMusicLoaded = backgroundMusic.load("Feel The Steel Synthwave.mp3");
+	ofSoundSetVolume(1.0f);
+	const std::string musicFile = "Feel The Steel Synthwave.mp3";
+	backgroundMusicLoaded = backgroundMusic.load(musicFile, true);
+	if (!backgroundMusicLoaded) {
+		backgroundMusicLoaded = backgroundMusic.load(ofToDataPath(musicFile, true), true);
+	}
+	if (!backgroundMusicLoaded) {
+		ofDirectory musicDir(ofToDataPath("", true));
+		musicDir.allowExt("mp3");
+		musicDir.listDir();
+		for (const auto& file : musicDir.getFiles()) {
+			if (backgroundMusic.load(file.getAbsolutePath(), true)) {
+				backgroundMusicLoaded = true;
+				ofLogNotice("Audio") << "Musica carregada: " << file.getAbsolutePath();
+				break;
+			}
+		}
+	}
 	if (backgroundMusicLoaded) {
 		backgroundMusic.setLoop(true);
 		backgroundMusic.setMultiPlay(false);
-		backgroundMusic.setVolume(0.45f);
+		backgroundMusic.setVolume(1.0f);
+		backgroundMusic.play();
+	} else {
+		ofLogWarning("Audio") << "Nao carregou musica: " << ofToDataPath(musicFile, true);
 	}
-	startButtonFontLoaded = startButtonFont.load("C:/Windows/Fonts/OCRAEXT.TTF", 22, true, true);
+	startButtonFontLoaded = startButtonFont.load("C:/Windows/Fonts/consolab.ttf", 22, true, true);
 	if (!startButtonFontLoaded) {
 		startButtonFontLoaded = startButtonFont.load("C:/Windows/Fonts/consolab.ttf", 22, true, true);
 	}
@@ -38,11 +93,11 @@ void ofApp::setup(){
 	if (!warningTitleFontLoaded) {
 		warningTitleFontLoaded = warningTitleFont.load("C:/Windows/Fonts/arialbd.ttf", 128, true, true);
 	}
-	warningSubtitleFontLoaded = warningSubtitleFont.load("C:/Windows/Fonts/OCRAEXT.TTF", 54, true, true);
+	warningSubtitleFontLoaded = warningSubtitleFont.load("C:/Windows/Fonts/arialbd.ttf", 54, true, true);
 	if (!warningSubtitleFontLoaded) {
 		warningSubtitleFontLoaded = warningSubtitleFont.load("C:/Windows/Fonts/arialbd.ttf", 54, true, true);
 	}
-	tutorialHeaderFontLoaded = tutorialHeaderFont.load("C:/Windows/Fonts/OCRAEXT.TTF", 20, true, true);
+	tutorialHeaderFontLoaded = tutorialHeaderFont.load("C:/Windows/Fonts/consolab.ttf", 20, true, true);
 	if (!tutorialHeaderFontLoaded) {
 		tutorialHeaderFontLoaded = tutorialHeaderFont.load("C:/Windows/Fonts/consolab.ttf", 20, true, true);
 	}
@@ -58,9 +113,10 @@ void ofApp::setup(){
 	}
 
 	introImage.load("BG_tela_into.png");
-	tutorialImage.load("TELA_tutorial.jpg");
+	tutorialImage.load("_HUD_TELA_TUTORIAL.png");
 	tutorialButtonImage.load("botao_tutorial.png");
 	victoryImage.load("telavitoria.png");
+	specialReadyAlertImage.load("alerta_especial_pronto.png");
 	backgroundStill.load("custom_bg.png");
 	if (!backgroundStill.isAllocated()) {
 		backgroundStill.load("Video_BG.jpg");
@@ -108,7 +164,13 @@ void ofApp::setup(){
 		shipModel.enableTextures();
 		shipModel.disableCulling();
 	}
-	bossModelLoaded = bossModel.load("nave_boss.obj");
+	bossModelLoaded = bossModel.load("nave_boss_final.obj");
+	if (!bossModelLoaded) {
+		bossModelLoaded = bossModel.load("nave_boss.obj");
+	}
+	if (!bossModelLoaded) {
+		bossModelLoaded = bossModel.load("nave.obj");
+	}
 	if (bossModelLoaded) {
 		bossModel.setScaleNormalization(false);
 		bossModel.disableMaterials();
@@ -131,7 +193,7 @@ void ofApp::setup(){
 	ofSetGlobalAmbientColor(ofColor(135, 145, 175));
 
 	stars.clear();
-	for (int i = 0; i < 340; ++i) {
+	for (int i = 0; i < 220; ++i) {
 		Star star;
 		star.position.set(ofRandomWidth(), ofRandomHeight());
 		star.depth = ofRandom(0.15f, 1.0f);
@@ -142,7 +204,7 @@ void ofApp::setup(){
 	}
 
 	tunnelParticles.clear();
-	for (int i = 0; i < 210; ++i) {
+	for (int i = 0; i < 130; ++i) {
 		TunnelParticle particle;
 		particle.angle = ofRandom(TWO_PI);
 		particle.radius = ofRandom(0.12f, 1.0f);
@@ -165,34 +227,55 @@ void ofApp::createBossCyberpunkTexture() {
 		for (int x = 0; x < texSize; ++x) {
 			const float nx = x / static_cast<float>(texSize);
 			const float ny = y / static_cast<float>(texSize);
-			const float scan = 0.5f + 0.5f * sinf(ny * 96.0f);
-			const float panel = ((x / 64 + y / 96) % 2 == 0) ? 1.0f : 0.72f;
+			const float scan = 0.34f + 0.66f * sinf(ny * 210.0f);
+			const float microScan = (y % 3 == 0) ? 1.0f : 0.0f;
+			const float panel = ((x / 96 + y / 54) % 2 == 0) ? 1.0f : 0.52f;
+			const float noise = ((x * 73 + y * 151 + (x ^ (y * 3)) * 17) % 255) / 255.0f;
+			const float staticNoise = ((x * 17 + y * 47 + (x * y) % 251) % 255) / 255.0f;
 			ofColor base(
-				10 + 10 * panel + scan * 7,
-				14 + 18 * panel + scan * 12,
-				28 + 34 * panel + scan * 18
+				4 + 8 * panel + scan * 7 + staticNoise * 10,
+				7 + 18 * panel + scan * 13 + staticNoise * 18,
+				25 + 46 * panel + scan * 24 + staticNoise * 22
 			);
 
-			const bool fineGrid = (x % 32 == 0) || (y % 32 == 0);
-			const bool majorGrid = (x % 128 < 3) || (y % 128 < 3);
-			const bool diagonalA = abs(((x + y * 2) % 118) - 59) < 2;
-			const bool diagonalB = abs(((x * 2 - y + texSize * 4) % 151) - 75) < 2;
-			const bool circuitNode = (x % 128 < 10 && y % 96 < 10) || (x % 96 > 82 && y % 128 > 114);
+			const bool fineGrid = (x % 36 == 0) || (y % 26 == 0);
+			const bool majorGrid = (x % 144 < 3) || (y % 118 < 4);
+			const bool diagonalA = abs(((x + y * 2) % 137) - 68) < 2;
+			const bool diagonalB = abs(((x * 2 - y + texSize * 4) % 181) - 90) < 2;
+			const bool tvBand = (y % 47 < 5) || ((y + 22) % 131 < 8);
+			const bool glitchBlock = tvBand && ((x / 24 + y / 6) % 4 != 0);
+			const bool rgbTear = abs(((x + y * 7) % 211) - 105) < 4;
+			const bool dropout = (y % 97 < 3) && noise > 0.32f;
+			const bool circuitNode = (x % 128 < 9 && y % 94 < 9) || (x % 96 > 84 && y % 136 > 122);
 
 			if (fineGrid) {
-				base = base.getLerped(ofColor(35, 215, 255), 0.18f);
+				base = base.getLerped(ofColor(30, 210, 255), 0.22f);
 			}
 			if (majorGrid || diagonalA) {
-				base = base.getLerped(ofColor(55, 245, 255), 0.72f);
+				base = base.getLerped(ofColor(45, 245, 255), 0.75f);
 			}
 			if (diagonalB) {
-				base = base.getLerped(ofColor(255, 45, 220), 0.66f);
+				base = base.getLerped(ofColor(255, 35, 230), 0.74f);
+			}
+			if (glitchBlock) {
+				base = base.getLerped(noise > 0.48f ? ofColor(255, 25, 210) : ofColor(25, 245, 255), 0.72f);
+			}
+			if (rgbTear) {
+				base.r = ofClamp(base.r + 145, 0, 255);
+				base.g = ofClamp(base.g + 18, 0, 255);
+				base.b = ofClamp(base.b + 115, 0, 255);
+			}
+			if (dropout) {
+				base = base.getLerped(ofColor(235, 245, 255), 0.52f);
 			}
 			if (circuitNode) {
-				base = base.getLerped(ofColor(255, 225, 90), 0.78f);
+				base = base.getLerped(ofColor(255, 225, 70), 0.82f);
+			}
+			if (microScan > 0.0f) {
+				base = base.getLerped(ofColor(0, 0, 0), 0.18f);
 			}
 
-			const float vignette = ofClamp(1.18f - ofDist(nx, ny, 0.5f, 0.5f) * 0.85f, 0.42f, 1.0f);
+			const float vignette = ofClamp(1.22f - ofDist(nx, ny, 0.5f, 0.5f) * 0.92f, 0.38f, 1.0f);
 			base.r *= vignette;
 			base.g *= vignette;
 			base.b *= vignette;
@@ -217,6 +300,7 @@ void ofApp::createBossCyberpunkTexture() {
 //--------------------------------------------------------------
 void ofApp::update(){
 	const float dt = ofGetLastFrameTime();
+	ofSoundUpdate();
 	updateSensorAim(dt);
 	if (backgroundVideo.isLoaded()) {
 		backgroundVideo.update();
@@ -232,13 +316,10 @@ void ofApp::update(){
 		missiles.end());
 	updateParticles(dt);
 	powerPulse = ofClamp(powerPulse - dt * 1.6f, 0.0f, 1.0f);
+	playerShipTuningNoticeTimer = ofClamp(playerShipTuningNoticeTimer - dt, 0.0f, 10.0f);
 
-	if (backgroundMusicLoaded) {
-		if (gameStarted && !backgroundMusic.isPlaying()) {
-			backgroundMusic.play();
-		} else if (!gameStarted && backgroundMusic.isPlaying()) {
-			backgroundMusic.stop();
-		}
+	if (backgroundMusicLoaded && !backgroundMusic.isPlaying()) {
+		backgroundMusic.play();
 	}
 
 	if (!gameStarted) {
@@ -246,6 +327,19 @@ void ofApp::update(){
 			victoryScreenTimer = std::max(0.0f, victoryScreenTimer - dt);
 			if (victoryScreenTimer <= 0.0f) {
 				gameWon = false;
+			}
+		}
+		if (!gameWon && (sensorAimReceiver.consumeSpecialTrigger() || sensorAimReceiver.isSpecialActive())) {
+			if (!tutorialActive) {
+				tutorialActive = true;
+				tutorialTimer = 0.0f;
+				triggerSound(3, 0.8f, 0.5f);
+			}
+		}
+		if (tutorialActive) {
+			tutorialTimer = std::min(tutorialDuration, tutorialTimer + dt);
+			if (tutorialTimer >= tutorialDuration) {
+				startGame();
 			}
 		}
 		return;
@@ -305,7 +399,8 @@ void ofApp::update(){
 	}
 
 	for (auto& meteor : meteors) {
-		const float activeDwellToExplode = speedBoostTimer > 0.0f ? dwellToExplode * 0.58f : dwellToExplode;
+		const float baseDwell = meteor.heavy ? dwellToExplode * 0.62f : dwellToExplode;
+		const float activeDwellToExplode = speedBoostTimer > 0.0f ? baseDwell * 0.58f : baseDwell;
 		if (meteor.exploding) {
 			meteor.explosion += dt;
 			if (meteor.explosion > 0.42f) {
@@ -434,6 +529,7 @@ void ofApp::draw(){
 	}
 	drawPowerUpIndicators();
 	drawBossTargets();
+	drawPlayerActionArea();
 	drawCrosshair();
 	drawHud();
 	drawBossWarningOverlay();
@@ -451,15 +547,23 @@ void ofApp::exit(){
 
 //--------------------------------------------------------------
 void ofApp::keyPressed(int key){
+	if (key == OF_KEY_F11) {
+		ofToggleFullscreen();
+		return;
+	}
+
 	if (!gameStarted && gameWon && victoryScreenTimer > 0.0f) {
 		return;
 	}
 
 	if (tutorialActive) {
 		if (key == OF_KEY_RETURN || key == ' ') {
-			startGame();
+			if (tutorialTimer >= tutorialDuration) {
+				startGame();
+			}
 		} else if (key == OF_KEY_ESC) {
 			tutorialActive = false;
+			tutorialTimer = 0.0f;
 		}
 		return;
 	}
@@ -506,8 +610,47 @@ void ofApp::keyPressed(int key){
 		return;
 	}
 
+	if (key == 'i' || key == 'I') {
+		adjustPlayerShip(0.0f, -12.0f, 0.0f, 0.0f);
+		return;
+	}
+	if (key == 'k' || key == 'K') {
+		adjustPlayerShip(0.0f, 12.0f, 0.0f, 0.0f);
+		return;
+	}
+	if (key == 'j' || key == 'J') {
+		adjustPlayerShip(-12.0f, 0.0f, 0.0f, 0.0f);
+		return;
+	}
+	if (key == 'l' || key == 'L') {
+		adjustPlayerShip(12.0f, 0.0f, 0.0f, 0.0f);
+		return;
+	}
+	if (key == 'u' || key == 'U') {
+		adjustPlayerShip(0.0f, 0.0f, -18.0f, 0.0f);
+		return;
+	}
+	if (key == 'o' || key == 'O') {
+		adjustPlayerShip(0.0f, 0.0f, 18.0f, 0.0f);
+		return;
+	}
+	if (key == '[') {
+		adjustPlayerShip(0.0f, 0.0f, 0.0f, -0.04f);
+		return;
+	}
+	if (key == ']') {
+		adjustPlayerShip(0.0f, 0.0f, 0.0f, 0.04f);
+		return;
+	}
+	if (key == OF_KEY_F5) {
+		savePlayerShipTuning();
+		playerShipTuningNoticeTimer = 2.4f;
+		return;
+	}
+
 	if (!gameStarted && (key == OF_KEY_RETURN || key == ' ')) {
 		tutorialActive = true;
+		tutorialTimer = 0.0f;
 		triggerSound(3, 0.8f, 0.5f);
 		return;
 	}
@@ -533,11 +676,17 @@ void ofApp::keyReleased(int key){
 
 //--------------------------------------------------------------
 void ofApp::mouseMoved(int x, int y ){
+	if (sensorAimReceiver.hasHand() || sensorAimReceiver.isLocked()) {
+		return;
+	}
 	mousePosition.set(x, y);
 }
 
 //--------------------------------------------------------------
 void ofApp::mouseDragged(int x, int y, int button){
+	if (sensorAimReceiver.hasHand() || sensorAimReceiver.isLocked()) {
+		return;
+	}
 	mousePosition.set(x, y);
 }
 
@@ -549,13 +698,16 @@ void ofApp::mousePressed(int x, int y, int button){
 
 	if (tutorialActive) {
 		if (isTutorialButtonHit(x, y)) {
-			startGame();
+			if (tutorialTimer >= tutorialDuration) {
+				startGame();
+			}
 		}
 		return;
 	}
 
-	if (!gameStarted && startButtonRect().inside(x, y)) {
+	if (!gameStarted) {
 		tutorialActive = true;
+		tutorialTimer = 0.0f;
 		triggerSound(3, 0.8f, 0.5f);
 	}
 }
@@ -707,18 +859,61 @@ void ofApp::resetMeteor(Meteor& meteor, bool startFar) {
 
 	const float z = startFar ? ofRandom(farZ, -1250.0f) : ofRandom(farZ, nearZ);
 	const float depth01 = ofMap(z, farZ, nearZ, 0.0f, 1.0f, true);
-	const float spreadX = ofLerp(170.0f, 720.0f, depth01);
-	const float spreadY = ofLerp(150.0f, 520.0f, depth01);
+	const float spreadX = ofLerp(360.0f, 1240.0f, depth01);
+	const float spreadY = ofLerp(300.0f, 860.0f, depth01);
+	const int lane = (int)ofRandom(12);
 
 	meteor.heavy = ofRandom(1.0f) < 0.22f;
 	meteor.maxHitPoints = meteor.heavy ? (int)ofRandom(3, 6) : 1;
 	meteor.hitPoints = meteor.maxHitPoints;
-	meteor.position.set(ofRandom(-spreadX, spreadX), ofRandom(-spreadY, spreadY), z);
-	meteor.drift.set(ofRandom(-42.0f, 42.0f), ofRandom(-18.0f, 18.0f), 0);
+	if (lane == 0) {
+		meteor.position.set(ofRandom(spreadX * 0.48f, spreadX * 1.14f), ofRandom(-spreadY, spreadY), z);
+		meteor.drift.set(ofRandom(-92.0f, -34.0f), ofRandom(-20.0f, 20.0f), 0);
+	} else if (lane == 1) {
+		meteor.position.set(ofRandom(-spreadX * 1.14f, -spreadX * 0.48f), ofRandom(-spreadY, spreadY), z);
+		meteor.drift.set(ofRandom(34.0f, 92.0f), ofRandom(-20.0f, 20.0f), 0);
+	} else if (lane == 2) {
+		meteor.position.set(ofRandom(-spreadX * 0.25f, spreadX * 0.25f), ofRandom(-spreadY * 1.05f, -spreadY * 0.46f), z);
+		meteor.drift.set(ofRandom(-34.0f, 34.0f), ofRandom(28.0f, 76.0f), 0);
+	} else if (lane == 3) {
+		meteor.position.set(ofRandom(-spreadX * 1.04f, -spreadX * 0.40f), ofRandom(-spreadY * 1.05f, -spreadY * 0.34f), z);
+		meteor.drift.set(ofRandom(44.0f, 105.0f), ofRandom(22.0f, 68.0f), 0);
+	} else if (lane == 4) {
+		meteor.position.set(ofRandom(spreadX * 0.40f, spreadX * 1.04f), ofRandom(-spreadY * 1.05f, -spreadY * 0.34f), z);
+		meteor.drift.set(ofRandom(-105.0f, -44.0f), ofRandom(22.0f, 68.0f), 0);
+	} else if (lane == 5) {
+		meteor.position.set(ofRandom(-spreadX * 0.30f, spreadX * 0.30f), ofRandom(-spreadY * 0.78f, spreadY * 0.78f), z);
+		meteor.drift.set(ofRandom(-38.0f, 38.0f), ofRandom(-24.0f, 24.0f), 0);
+	} else if (lane == 6) {
+		meteor.position.set(ofRandom(-spreadX * 1.22f, -spreadX * 0.72f), ofRandom(spreadY * 0.15f, spreadY * 0.92f), z);
+		meteor.drift.set(ofRandom(60.0f, 120.0f), ofRandom(-58.0f, -18.0f), 0);
+	} else if (lane == 7) {
+		meteor.position.set(ofRandom(spreadX * 0.72f, spreadX * 1.22f), ofRandom(spreadY * 0.15f, spreadY * 0.92f), z);
+		meteor.drift.set(ofRandom(-120.0f, -60.0f), ofRandom(-58.0f, -18.0f), 0);
+	} else if (lane == 8) {
+		meteor.position.set(ofRandom(-spreadX * 1.18f, spreadX * 1.18f), ofRandom(-spreadY * 1.15f, -spreadY * 0.76f), z);
+		meteor.drift.set(ofRandom(-70.0f, 70.0f), ofRandom(35.0f, 95.0f), 0);
+	} else if (lane == 9) {
+		meteor.position.set(ofRandom(-spreadX * 1.32f, -spreadX * 0.88f), ofRandom(-spreadY * 0.95f, -spreadY * 0.20f), z);
+		meteor.drift.set(ofRandom(74.0f, 136.0f), ofRandom(10.0f, 72.0f), 0);
+	} else if (lane == 10) {
+		meteor.position.set(ofRandom(spreadX * 0.88f, spreadX * 1.32f), ofRandom(-spreadY * 0.95f, -spreadY * 0.20f), z);
+		meteor.drift.set(ofRandom(-136.0f, -74.0f), ofRandom(10.0f, 72.0f), 0);
+	} else {
+		meteor.position.set(ofRandom(-spreadX * 1.25f, spreadX * 1.25f), ofRandom(spreadY * 0.72f, spreadY * 1.18f), z);
+		meteor.drift.set(ofRandom(-85.0f, 85.0f), ofRandom(-110.0f, -44.0f), 0);
+	}
+	const ofVec2f laneTarget(ofRandom(-680.0f, 680.0f), ofRandom(-520.0f, 380.0f));
+	ofVec2f driftToTarget = laneTarget - ofVec2f(meteor.position.x, meteor.position.y);
+	if (driftToTarget.lengthSquared() > 1.0f) {
+		driftToTarget.normalize();
+		const float driftSpeed = meteor.heavy ? ofRandom(30.0f, 54.0f) : ofRandom(48.0f, 86.0f);
+		meteor.drift.set(driftToTarget.x * driftSpeed, driftToTarget.y * driftSpeed, 0.0f);
+	}
 	meteor.radius = meteor.heavy ? ofRandom(58.0f, 86.0f) : ofRandom(24.0f, 62.0f);
-	meteor.speed = meteor.heavy ? ofRandom(68.0f, 112.0f) + wave * 2.4f : ofRandom(158.0f, 265.0f) + wave * 5.6f;
-	meteor.acceleration = meteor.heavy ? ofRandom(4.0f, 16.0f) + wave * 0.7f : ofRandom(14.0f, 52.0f) + wave * 1.7f;
-	meteor.maxSpeed = meteor.heavy ? ofRandom(155.0f, 255.0f) + wave * 4.8f : ofRandom(350.0f, 560.0f) + wave * 9.5f;
+	meteor.speed = meteor.heavy ? ofRandom(54.0f, 92.0f) + wave * 1.7f : ofRandom(118.0f, 205.0f) + wave * 4.1f;
+	meteor.acceleration = meteor.heavy ? ofRandom(3.0f, 11.0f) + wave * 0.45f : ofRandom(10.0f, 38.0f) + wave * 1.1f;
+	meteor.maxSpeed = meteor.heavy ? ofRandom(125.0f, 210.0f) + wave * 3.5f : ofRandom(260.0f, 430.0f) + wave * 7.0f;
 	meteor.surgeStrength = meteor.heavy ? ofRandom(0.05f, 0.22f) : ofRandom(0.22f, 0.86f);
 	meteor.surgeFrequency = meteor.heavy ? ofRandom(0.7f, 1.4f) : ofRandom(1.4f, 3.6f);
 	meteor.motionPhase = ofRandom(TWO_PI);
@@ -1027,6 +1222,11 @@ void ofApp::drawStartMenu() {
 		return;
 	}
 
+	if (introImage.isAllocated()) {
+		ofPopStyle();
+		return;
+	}
+
 	if (menuImage->isAllocated()) {
 		ofEnableBlendMode(OF_BLENDMODE_ADD);
 		ofSetColor(255, 255, 255, 54);
@@ -1117,33 +1317,26 @@ void ofApp::drawTutorialScreen() {
 	if (tutorialImage.isAllocated()) {
 		drawCoverImage(tutorialImage);
 
-		const ofRectangle button = tutorialButtonRect();
-		const bool hover = button.inside(mousePosition);
 		ofPushStyle();
 		ofEnableBlendMode(OF_BLENDMODE_ADD);
-		ofSetColor(55, 235, 255, hover ? 82 : 42);
-		ofDrawRectangle(button.x - 10.0f, button.y - 8.0f, button.width + 20.0f, button.height + 16.0f);
-		ofSetColor(255, 45, 220, hover ? 68 : 28);
-		ofDrawRectangle(button.x - 18.0f, button.y - 5.0f, button.width + 36.0f, button.height + 10.0f);
-		ofEnableBlendMode(OF_BLENDMODE_ALPHA);
-
-		if (tutorialButtonImage.isAllocated()) {
-			ofSetColor(hover ? ofColor(255) : ofColor(238, 246, 255));
-			tutorialButtonImage.draw(button);
-		} else {
-			ofSetColor(6, 0, 24, 225);
-			ofDrawRectangle(button);
-			ofNoFill();
-			ofSetLineWidth(3.0f);
-			ofSetColor(55, 235, 255, hover ? 255 : 190);
-			ofDrawRectangle(button);
-			ofFill();
-			ofSetColor(255);
-			ofDrawBitmapString("INICIAR", button.x + button.width * 0.5f - 28.0f, button.y + button.height * 0.5f + 5.0f);
-		}
-
-		ofSetColor(80, 235, 255, 185);
-		ofDrawBitmapString("ENTER / SPACE tambem inicia  //  ESC volta ao menu", ofGetWidth() * 0.5f - 178.0f, button.y + button.height + 26.0f);
+		const float progress = ofClamp(tutorialTimer / tutorialDuration, 0.0f, 1.0f);
+		const float barW = ofGetWidth() * 0.78f;
+		const float barH = 26.0f;
+		const float barX = (ofGetWidth() - barW) * 0.5f;
+		const float barY = ofGetHeight() - 220.0f;
+		ofSetColor(3, 0, 18, 190);
+		ofDrawRectangle(barX - 18.0f, barY - 18.0f, barW + 36.0f, 72.0f);
+		ofNoFill();
+		ofSetLineWidth(3.0f);
+		ofSetColor(55, 235, 255, 160);
+		ofDrawRectangle(barX, barY, barW, barH);
+		ofFill();
+		ofSetColor(255, 45, 220, 210);
+		ofDrawRectangle(barX, barY, barW * progress, barH);
+		ofSetColor(80, 235, 255, 220);
+		ofDrawRectangle(barX, barY, barW * progress, 5.0f);
+		ofSetColor(255, 240, 120, 220);
+		ofDrawBitmapString("CARREGANDO SISTEMA // " + ofToString((int)std::ceil(std::max(0.0f, tutorialDuration - tutorialTimer))) + "s", barX, barY + 48.0f);
 		ofPopStyle();
 		ofDisableBlendMode();
 		ofEnableAlphaBlending();
@@ -1477,6 +1670,8 @@ void ofApp::drawBoss() {
 		ofScale(bossModelScale);
 		const glm::vec3 bossCenter = bossModel.getSceneCenterModelSpace();
 		ofTranslate(-bossCenter.x, -bossCenter.y, -bossCenter.z);
+		bossModel.disableMaterials();
+		bossModel.disableTextures();
 		ofSetColor(255, 245);
 		if (bossProceduralTextureReady) {
 			bossProceduralTexture.getTexture().bind();
@@ -1488,9 +1683,21 @@ void ofApp::drawBoss() {
 
 		ofPushStyle();
 		ofEnableBlendMode(OF_BLENDMODE_ADD);
-		bossModel.disableMaterials();
-		bossModel.disableTextures();
-		ofSetColor(coreColor, bossVulnerable ? 96 : 48);
+		const float glitchPulse = bossVulnerable ? 1.0f : 0.58f;
+		const float glitchTime = ofGetElapsedTimef() * 0.36f;
+		for (int i = 0; i < 3; ++i) {
+			const float gate = sinf(glitchTime * (5.0f + i * 1.4f) + i * 1.9f);
+			if (gate > -0.35f) {
+				ofPushMatrix();
+				const float offsetX = sinf(glitchTime * (6.5f + i * 1.7f)) * (4.5f + i * 2.2f) * glitchPulse;
+				const float offsetY = cosf(glitchTime * (5.2f + i * 1.1f)) * (1.8f + i * 1.0f) * glitchPulse;
+				ofTranslate(offsetX, offsetY, 0.0f);
+				ofSetColor(i == 1 ? ofColor(255, 35, 230) : ofColor(35, 245, 255), 28 + i * 12);
+				bossModel.drawFaces();
+				ofPopMatrix();
+			}
+		}
+		ofSetColor(coreColor, bossVulnerable ? 58 : 34);
 		bossModel.drawFaces();
 		ofSetColor(wireColor, bossVulnerable ? 235 : 170);
 		ofSetLineWidth(2.0f);
@@ -1641,70 +1848,43 @@ void ofApp::drawPowerUps() {
 		const float depth01 = ofMap(powerUp.position.z, farZ, nearZ, 0.0f, 1.0f, true);
 		const float pulse = ofMap(sinf(ofGetElapsedTimef() * 6.0f + powerUp.phase), -1.0f, 1.0f, 0.82f, 1.16f);
 		const float size = powerUp.radius * ofLerp(0.68f, 1.18f, depth01) * pulse;
-		const float glitch = ofMap(sinf(ofGetElapsedTimef() * 11.0f + powerUp.phase), -1.0f, 1.0f, 0.25f, 1.0f);
-		const ofColor neon = powerUp.color.getLerped(ofColor(80, 235, 255), 0.28f);
-		const ofColor magenta = powerUp.color.getLerped(ofColor(255, 45, 220), 0.42f);
+		const ofColor glow = powerUp.color.getLerped(ofColor(255), 0.18f);
 
 		ofPushMatrix();
 		ofTranslate(powerUp.position);
 		ofRotateDeg(ofGetElapsedTimef() * 75.0f + powerUp.phase * RAD_TO_DEG, 0.25f, 1.0f, 0.15f);
-		ofSetColor(neon, 96);
-		ofDrawSphere(0, 0, 0, size * 2.45f);
-		ofSetColor(magenta, 82 * glitch);
-		ofDrawSphere(0, 0, 0, size * 3.1f);
-		ofSetColor(powerUp.color.getLerped(ofColor(255), 0.18f), 255);
+		ofSetColor(powerUp.color, 72);
+		ofDrawSphere(0, 0, 0, size * 2.15f);
+		ofSetColor(glow, 255);
 		ofDrawSphere(0, 0, 0, size);
 		ofSetColor(255, 255, 255, 90);
 		ofDrawSphere(0, 0, 0, size * 0.62f);
 		ofNoFill();
-		ofSetLineWidth(3.2f);
-		ofSetColor(powerUp.color.getLerped(ofColor(255), 0.55f), 255);
-		ofDrawSphere(0, 0, 0, size * 1.36f);
-		ofSetLineWidth(5.0f);
-		ofSetColor(neon, 245);
-		ofDrawCircle(0, 0, size * 1.75f);
-		ofSetColor(magenta, 225 * glitch);
-		ofDrawCircle(0, 0, size * (2.12f + glitch * 0.22f));
-		ofSetLineWidth(3.2f);
-		for (int i = 0; i < 12; ++i) {
-			const float a = powerUp.phase + ofGetElapsedTimef() * 1.8f + i * TWO_PI / 12.0f;
-			const ofVec3f center(cos(a) * size * 1.95f, sin(a) * size * 1.95f, sin(a * 1.4f) * size * 0.24f);
-			const ofVec3f tangent(-sin(a), cos(a), 0.0f);
-			const float dash = size * (i % 3 == 0 ? 0.34f : 0.18f);
-			ofSetColor(i % 2 == 0 ? ofColor(80, 235, 255, 255 * glitch) : ofColor(255, 45, 220, 230 * glitch));
-			ofDrawLine(center - tangent * dash, center + tangent * dash);
-		}
-		ofSetColor(255, 230, 90, 235);
+		ofSetLineWidth(4.0f);
+		ofSetColor(powerUp.color, 235);
+		ofDrawCircle(0, 0, size * 1.55f);
+		ofSetLineWidth(2.0f);
+		ofSetColor(255, 255, 255, 150);
+		ofDrawCircle(0, 0, size * 1.92f);
+		ofSetColor(powerUp.color, 245);
 		ofDrawBox(0, -size * 1.55f, 0, size * 1.55f * ofClamp(powerUp.dwell / 0.26f, 0.0f, 1.0f), 7.0f, 7.0f);
 
 		ofFill();
-		for (int i = 0; i < 6; ++i) {
-			const float a = powerUp.phase * 0.6f + ofGetElapsedTimef() * 2.4f + i * TWO_PI / 6.0f;
-			ofPushMatrix();
-			ofTranslate(cos(a) * size * 2.18f, sin(a) * size * 2.18f, sin(a * 1.6f) * size * 0.38f);
-			ofRotateDeg(ofRadToDeg(a) + 45.0f, 0, 0, 1);
-			ofSetColor(i % 2 == 0 ? ofColor(255, 45, 220, 220 * glitch) : ofColor(80, 235, 255, 220 * glitch));
-			ofDrawBox(0, 0, 0, size * 0.46f, size * 0.12f, size * 0.12f);
-			ofPopMatrix();
-		}
 		ofSetColor(255, 255, 255, 255);
-		if (powerUp.type == 0) {
-			ofDrawBox(0, 0, 0, size * 0.22f, size * 1.15f, size * 0.22f);
-			ofDrawBox(0, 0, 0, size * 1.15f, size * 0.22f, size * 0.22f);
-		} else if (powerUp.type == 1) {
+		if (powerUp.type == POWERUP_SHIELD) {
 			ofNoFill();
 			ofSetLineWidth(3.0f);
-			ofDrawCircle(0, 0, size * 0.72f);
+			ofDrawCircle(0, 0, size * 0.78f);
 			ofFill();
-		} else if (powerUp.type == 2) {
+		} else if (powerUp.type == POWERUP_LIFE) {
 			ofDrawBox(0, 0, 0, size * 0.28f, size * 1.05f, size * 0.22f);
 			ofDrawBox(0, 0, 0, size * 1.05f, size * 0.28f, size * 0.22f);
-		} else if (powerUp.type == 3) {
+		} else if (powerUp.type == POWERUP_HEAVY_SHOT) {
+			ofDrawTriangle(0, -size * 0.82f, size * 0.62f, size * 0.42f, -size * 0.62f, size * 0.42f);
+		} else {
 			ofDrawBox(-size * 0.24f, 0, 0, size * 0.22f, size * 1.08f, size * 0.22f);
 			ofDrawBox(size * 0.24f, 0, 0, size * 0.22f, size * 1.08f, size * 0.22f);
 			ofDrawBox(0, -size * 0.48f, 0, size * 0.74f, size * 0.18f, size * 0.18f);
-		} else {
-			ofDrawTriangle(0, -size * 0.78f, size * 0.62f, size * 0.36f, -size * 0.62f, size * 0.36f);
 		}
 		ofPopMatrix();
 	}
@@ -1730,36 +1910,24 @@ void ofApp::drawPowerUpIndicators() {
 		const float depth01 = ofMap(powerUp.position.z, farZ, nearZ, 0.0f, 1.0f, true);
 		const float blink = ofMap(sinf(ofGetElapsedTimef() * 8.5f + powerUp.phase), -1.0f, 1.0f, 0.55f, 1.0f);
 		const float radius = ofLerp(34.0f, 78.0f, depth01) * (1.0f + blink * 0.12f);
-		const ofColor neon = powerUp.color.getLerped(ofColor(80, 235, 255), 0.35f);
-		const ofColor magenta = powerUp.color.getLerped(ofColor(255, 45, 220), 0.45f);
+		const ofColor glow = powerUp.color.getLerped(ofColor(255), 0.18f);
+		const string label = powerUpLabelForType(powerUp.type);
 
 		ofFill();
-		ofSetColor(neon, 70 * blink);
-		ofDrawCircle(screen, radius * 1.55f);
-		ofSetColor(magenta, 52 * blink);
-		ofDrawCircle(screen, radius * 2.05f);
+		ofSetColor(powerUp.color, 62 * blink);
+		ofDrawCircle(screen, radius * 1.42f);
 
 		ofNoFill();
-		ofSetLineWidth(5.0f);
-		ofSetColor(neon, 245 * blink);
+		ofSetLineWidth(4.0f);
+		ofSetColor(glow, 245 * blink);
 		ofDrawCircle(screen, radius);
-		ofSetLineWidth(2.5f);
-		ofSetColor(magenta, 225 * blink);
-		ofDrawCircle(screen, radius * 1.28f);
-
-		for (int i = 0; i < 16; ++i) {
-			const float a = powerUp.phase + ofGetElapsedTimef() * 2.5f + i * TWO_PI / 16.0f;
-			const ofVec2f radial(cos(a), sin(a));
-			const ofVec2f tangent(-sin(a), cos(a));
-			const ofVec2f center = screen + radial * radius * (1.42f + (i % 4 == 0 ? 0.16f : 0.0f));
-			const float dash = radius * (i % 4 == 0 ? 0.22f : 0.12f);
-			ofSetColor(i % 2 == 0 ? ofColor(80, 235, 255, 230 * blink) : ofColor(255, 45, 220, 210 * blink));
-			ofDrawLine(center - tangent * dash, center + tangent * dash);
-		}
+		ofSetLineWidth(2.0f);
+		ofSetColor(255, 255, 255, 150 * blink);
+		ofDrawCircle(screen, radius * 1.22f);
 
 		ofFill();
-		ofSetColor(255, 235, 100, 240 * blink);
-		ofDrawBitmapStringHighlight("POWER UP", screen.x - 34.0f, screen.y - radius - 22.0f, ofColor(0, 0, 0, 150), ofColor(255, 235, 100, 240 * blink));
+		ofSetColor(powerUp.color, 240 * blink);
+		ofDrawBitmapStringHighlight(label, screen.x - label.size() * 4.0f, screen.y - radius - 22.0f, ofColor(0, 0, 0, 150), ofColor(powerUp.color, 240 * blink));
 	}
 	ofPopStyle();
 }
@@ -1780,31 +1948,21 @@ void ofApp::drawShip() {
 	const float ny = ofMap(aimPosition.y, 0, ofGetHeight(), -1.0f, 1.0f, true);
 
 	ofPushMatrix();
-	ofTranslate(0, -210, 405);
+	ofTranslate(playerShipOffsetX + sensorShipOffsetX, -210 + playerShipOffsetY + sensorShipOffsetY, 405 + playerShipOffsetZ);
+	ofScale(playerShipScale);
+	ofPushStyle();
+	ofEnableBlendMode(OF_BLENDMODE_ADD);
+	ofNoFill();
+	ofSetLineWidth(2.0f);
+	ofSetColor(70, 185, 255, 56);
+	ofDrawEllipse(0, 78, 176.0f, 34.0f);
+	ofSetColor(255, 75, 230, 44);
+	ofDrawEllipse(0, 78, 132.0f, 22.0f);
+	ofPopStyle();
 	ofRotateDeg(nx * 18.0f, 0, 1, 0);
 	ofRotateDeg(-nx * 28.0f, 0, 0, 1);
 	ofRotateDeg(ny * 8.0f, 1, 0, 0);
 	if (shipModelLoaded) {
-		shipModel.disableMaterials();
-		shipModel.disableTextures();
-		ofPushStyle();
-		ofEnableBlendMode(OF_BLENDMODE_ADD);
-		ofPushMatrix();
-		ofTranslate(0, -68, -46);
-		ofRotateDeg(-90, 1, 0, 0);
-		ofRotateDeg(180, 0, 0, 1);
-		ofScale(7.25f, -3.25f, 7.25f);
-		const glm::vec3 reflectionCenter = shipModel.getSceneCenterModelSpace();
-		ofTranslate(-reflectionCenter.x, -reflectionCenter.y, -reflectionCenter.z);
-		ofSetColor(70, 185, 255, 78);
-		shipModel.drawFaces();
-		ofSetColor(255, 75, 230, 92);
-		shipModel.drawWireframe();
-		ofPopMatrix();
-		ofPopStyle();
-		shipModel.enableMaterials();
-		shipModel.enableTextures();
-
 		ofPushMatrix();
 		ofRotateDeg(-90, 1, 0, 0);
 		ofRotateDeg(180, 0, 0, 1);
@@ -1915,7 +2073,7 @@ void ofApp::drawMissiles() {
 }
 
 void ofApp::drawCrosshair() {
-	const float size = 64.0f;
+	const float size = 78.0f;
 	const float progress = currentDwellProgress();
 
 	if (hasAssistedTarget) {
@@ -1957,9 +2115,6 @@ void ofApp::drawCrosshair() {
 		ofPopStyle();
 	}
 
-	ofSetColor(255, 255, 255, 70);
-	ofDrawCircle(mousePosition, 4);
-
 	if (powerPulse > 0.0f) {
 		ofPushStyle();
 		ofNoFill();
@@ -1968,6 +2123,97 @@ void ofApp::drawCrosshair() {
 		ofDrawCircle(aimPosition, ofMap(powerPulse, 1.0f, 0.0f, 55.0f, 330.0f));
 		ofPopStyle();
 	}
+}
+
+void ofApp::drawPlayerActionArea() {
+	if (!(sensorAimReceiver.hasHand() || sensorAimReceiver.isLocked())) {
+		return;
+	}
+
+	const ofVec2f center = playerActionCenter();
+	const float left = center.x - playerActionHalfWidth;
+	const float right = center.x + playerActionHalfWidth;
+	const float top = center.y - playerActionHalfHeight;
+	const float bottom = center.y + playerActionHalfHeight;
+	const float visibleLeft = ofClamp(left, 18.0f, ofGetWidth() - 18.0f);
+	const float visibleRight = ofClamp(right, 18.0f, ofGetWidth() - 18.0f);
+	const float visibleTop = ofClamp(top, 18.0f, ofGetHeight() - 18.0f);
+	const float visibleBottom = ofClamp(bottom, 18.0f, ofGetHeight() - 18.0f);
+	const float t = ofGetElapsedTimef();
+	const float pulse = ofMap(sinf(t * 3.6f), -1.0f, 1.0f, 0.52f, 1.0f);
+	const float corner = 72.0f;
+
+	ofPushStyle();
+	ofEnableBlendMode(OF_BLENDMODE_ADD);
+	ofNoFill();
+
+	ofSetLineWidth(3.5f);
+	ofSetColor(55, 235, 255, 178 * pulse);
+	ofDrawLine(visibleLeft, visibleTop, std::min(visibleLeft + corner, visibleRight), visibleTop);
+	ofDrawLine(visibleLeft, visibleTop, visibleLeft, std::min(visibleTop + corner, visibleBottom));
+	ofDrawLine(visibleRight, visibleTop, std::max(visibleRight - corner, visibleLeft), visibleTop);
+	ofDrawLine(visibleRight, visibleTop, visibleRight, std::min(visibleTop + corner, visibleBottom));
+	ofDrawLine(visibleLeft, visibleBottom, std::min(visibleLeft + corner, visibleRight), visibleBottom);
+	ofDrawLine(visibleLeft, visibleBottom, visibleLeft, std::max(visibleBottom - corner, visibleTop));
+	ofDrawLine(visibleRight, visibleBottom, std::max(visibleRight - corner, visibleLeft), visibleBottom);
+	ofDrawLine(visibleRight, visibleBottom, visibleRight, std::max(visibleBottom - corner, visibleTop));
+
+	ofSetLineWidth(2.4f);
+	ofSetColor(255, 45, 220, 145 * pulse);
+	const float dash = 34.0f;
+	const float gap = 22.0f;
+	for (float x = visibleLeft + 96.0f; x < visibleRight - 96.0f; x += dash + gap) {
+		ofDrawLine(x, visibleTop, std::min(x + dash, visibleRight), visibleTop);
+		ofDrawLine(x, visibleBottom, std::min(x + dash, visibleRight), visibleBottom);
+	}
+	for (float y = visibleTop + 96.0f; y < visibleBottom - 96.0f; y += dash + gap) {
+		ofDrawLine(visibleLeft, y, visibleLeft, std::min(y + dash, visibleBottom));
+		ofDrawLine(visibleRight, y, visibleRight, std::min(y + dash, visibleBottom));
+	}
+
+	ofPopStyle();
+}
+
+void ofApp::loadPlayerShipTuning() {
+	const std::string path = ofToDataPath("player_ship_tuning.txt", true);
+	if (!ofFile::doesFileExist(path)) {
+		return;
+	}
+
+	ofBuffer buffer = ofBufferFromFile(path);
+	if (buffer.size() == 0) {
+		return;
+	}
+
+	std::stringstream stream(buffer.getText());
+	float x = playerShipOffsetX;
+	float y = playerShipOffsetY;
+	float z = playerShipOffsetZ;
+	float scale = playerShipScale;
+	stream >> x >> y >> z >> scale;
+	if (!stream.fail()) {
+		playerShipOffsetX = ofClamp(x, -420.0f, 420.0f);
+		playerShipOffsetY = ofClamp(y, -260.0f, 220.0f);
+		playerShipOffsetZ = ofClamp(z, -320.0f, 320.0f);
+		playerShipScale = ofClamp(scale, 0.55f, 1.6f);
+	}
+}
+
+void ofApp::savePlayerShipTuning() const {
+	ofBuffer buffer;
+	buffer.append(ofToString(playerShipOffsetX, 3) + " ");
+	buffer.append(ofToString(playerShipOffsetY, 3) + " ");
+	buffer.append(ofToString(playerShipOffsetZ, 3) + " ");
+	buffer.append(ofToString(playerShipScale, 3) + "\n");
+	ofBufferToFile(ofToDataPath("player_ship_tuning.txt", true), buffer);
+}
+
+void ofApp::adjustPlayerShip(float dx, float dy, float dz, float dScale) {
+	playerShipOffsetX = ofClamp(playerShipOffsetX + dx, -420.0f, 420.0f);
+	playerShipOffsetY = ofClamp(playerShipOffsetY + dy, -260.0f, 220.0f);
+	playerShipOffsetZ = ofClamp(playerShipOffsetZ + dz, -320.0f, 320.0f);
+	playerShipScale = ofClamp(playerShipScale + dScale, 0.55f, 1.6f);
+	playerShipTuningNoticeTimer = 0.7f;
 }
 
 void ofApp::drawHud() {
@@ -1980,127 +2226,127 @@ void ofApp::drawHud() {
 		}
 	}
 
+	const int waveLane = (wave - 1) % 4;
+	const string waveOrigin = (waveLane == 0 || waveLane == 2) ? "DIREITA" : (waveLane == 1 ? "ESQUERDA" : "CENTRO");
+	string activePowerLabel = "NENHUM";
+	ofColor activePowerColor(90, 105, 125);
+	if (powerUpNoticeTimer > 0.0f && !lastPowerUpLabel.empty()) {
+		activePowerLabel = lastPowerUpLabel;
+		if (lastPowerUpLabel.find("ESCUDO") != string::npos) {
+			activePowerColor = ofColor(75, 255, 130);
+		} else if (lastPowerUpLabel.find("VIDA") != string::npos) {
+			activePowerColor = ofColor(255, 75, 210);
+		} else if (lastPowerUpLabel.find("ESPECIAL") != string::npos) {
+			activePowerColor = ofColor(170, 75, 255);
+		} else {
+			activePowerColor = ofColor(255, 225, 65);
+		}
+	} else if (shieldTimer > 0.0f && heavyShotTimer > 0.0f) {
+		activePowerLabel = "ESCUDO + TIRO";
+		activePowerColor = ofColor(255, 225, 65);
+	} else if (shieldTimer > 0.0f) {
+		activePowerLabel = "ESCUDO " + ofToString(shieldTimer, 1) + "s";
+		activePowerColor = ofColor(75, 255, 130);
+	} else if (heavyShotTimer > 0.0f) {
+		activePowerLabel = "BOOST DE TIRO " + ofToString(heavyShotTimer, 1) + "s";
+		activePowerColor = ofColor(255, 225, 65);
+	}
+
 	ofPushStyle();
 	ofEnableBlendMode(OF_BLENDMODE_ALPHA);
 
-	const float panelX = 18.0f;
-	const float panelY = 18.0f;
-	const float panelW = 420.0f;
-	const float panelH = 172.0f;
+	const float panelX = 24.0f;
+	const float panelY = 24.0f;
+	const float panelW = 500.0f;
+	const float panelH = 154.0f;
 	const float t = ofGetElapsedTimef();
 	const float pulse = ofMap(sinf(t * 4.5f), -1.0f, 1.0f, 0.55f, 1.0f);
 
-	ofSetColor(4, 0, 22, 150);
+	ofSetColor(4, 0, 22, 166);
 	ofDrawRectangle(panelX, panelY, panelW, panelH);
-	ofSetColor(55, 235, 255, 38);
-	ofDrawRectangle(panelX, panelY, 7.0f, panelH);
+	ofSetColor(55, 235, 255, 34);
+	ofDrawRectangle(panelX, panelY, panelW, 6.0f);
+	ofSetColor(255, 45, 220, 32);
+	ofDrawRectangle(panelX, panelY + panelH - 6.0f, panelW, 6.0f);
 	ofNoFill();
 	ofSetLineWidth(2.4f);
-	ofSetColor(55, 235, 255, 190);
+	ofSetColor(55, 235, 255, 178);
 	ofDrawRectangle(panelX, panelY, panelW, panelH);
 	ofSetColor(255, 45, 220, 120 * pulse);
-	ofDrawLine(panelX + 18, panelY - 6, panelX + panelW - 18, panelY - 6);
-	ofDrawLine(panelX + 18, panelY + panelH + 6, panelX + panelW - 18, panelY + panelH + 6);
-	ofSetLineWidth(4.0f);
-	ofDrawLine(panelX - 2.0f, panelY + 28.0f, panelX + 34.0f, panelY - 2.0f);
-	ofDrawLine(panelX + panelW - 34.0f, panelY + panelH + 2.0f, panelX + panelW + 2.0f, panelY + panelH - 28.0f);
+	ofDrawLine(panelX + 20.0f, panelY - 5.0f, panelX + panelW - 20.0f, panelY - 5.0f);
+	ofDrawLine(panelX + 20.0f, panelY + panelH + 5.0f, panelX + panelW - 20.0f, panelY + panelH + 5.0f);
 	ofFill();
 
-	ofSetColor(255);
-	ofDrawBitmapString("EXPERIENCIA // DEFESA ORBITAL", panelX + 18, panelY + 25);
 	ofSetColor(80, 235, 255);
-	ofDrawBitmapString("SCORE", panelX + 18, panelY + 52);
+	ofDrawBitmapString("SCORE", panelX + 24.0f, panelY + 28.0f);
 	ofSetColor(255);
-	ofDrawBitmapString(ofToString(score), panelX + 92, panelY + 52);
+	ofPushMatrix();
+	ofTranslate(panelX + 24.0f, panelY + 61.0f);
+	ofScale(1.55f, 1.55f);
+	ofDrawBitmapString(ofToString(score), 0.0f, 0.0f);
+	ofPopMatrix();
 
-	ofSetColor(255, 70, 220);
-	ofDrawBitmapString("TEMPO", panelX + 218, panelY + 52);
+	const float lifeX = panelX + 292.0f;
+	const float lifeY = panelY + 42.0f;
+	const float lifeW = 20.0f;
+	const float lifeH = 12.0f;
+	const int lifeColumns = 6;
 	ofSetColor(255);
-	ofDrawBitmapString(ofToString(gameTimer, 1) + "s", panelX + 292, panelY + 52);
-
-	ofSetColor(80, 235, 255);
-	ofDrawBitmapString("ONDA " + ofToString(wave), panelX + 18, panelY + 78);
-	ofSetColor(255);
-	ofDrawBitmapString("METEOROS " + ofToString(destroyedInWave) + "/" + ofToString(meteorsPerWave), panelX + 92, panelY + 78);
-	ofSetColor(255, 210, 80);
-	ofDrawBitmapString("COMBO x" + ofToString(combo), panelX + 286, panelY + 78);
-
-	const float lifeX = panelX + 18;
-	const float lifeY = panelY + 102;
-	const float lifeW = 24.0f;
-	const float lifeH = 13.0f;
-	ofSetColor(255);
-	ofDrawBitmapString("VIDAS", lifeX, lifeY - 8);
+	ofDrawBitmapString("VIDAS", lifeX, panelY + 28.0f);
 	for (int i = 0; i < maxLives; ++i) {
 		const bool active = i < lives;
-		const float x = lifeX + i * (lifeW + 6.0f);
+		const float x = lifeX + (i % lifeColumns) * (lifeW + 7.0f);
+		const float y = lifeY + (i / lifeColumns) * (lifeH + 6.0f);
 		ofSetColor(active ? ofColor(55, 235, 255, 210) : ofColor(55, 25, 55, 145));
-		ofDrawRectangle(x, lifeY, lifeW, lifeH);
+		ofDrawRectangle(x, y, lifeW, lifeH);
 		ofSetColor(active ? ofColor(255, 45, 220, 180) : ofColor(90, 50, 90, 120));
-		ofDrawRectangle(x + lifeW - 5.0f, lifeY, 5.0f, lifeH);
+		ofDrawRectangle(x + lifeW - 5.0f, y, 5.0f, lifeH);
 	}
 
-	const float barX = panelX + 18.0f;
-	const float barY = panelY + 140.0f;
-	const float barW = panelW - 36.0f;
-	const float barH = 12.0f;
+	ofSetColor(145, 165, 190);
+	ofDrawBitmapString("POWER UP ATIVO", panelX + 24.0f, panelY + 90.0f);
+	ofSetColor(activePowerColor);
+	ofDrawBitmapString(activePowerLabel, panelX + 154.0f, panelY + 90.0f);
+
+	const float barX = panelX + 24.0f;
+	const float barY = panelY + 118.0f;
+	const float barW = panelW - 48.0f;
+	const float barH = 18.0f;
 	ofSetColor(255, 255, 255, 42);
 	ofDrawRectangle(barX, barY, barW, barH);
-	ofSetColor(powerCharge >= 100.0f ? ofColor(255, 55, 220, 230) : ofColor(75, 210, 255, 200));
+	ofSetColor(powerCharge >= 100.0f ? ofColor(170, 75, 255, 235) : ofColor(80, 235, 255, 210));
 	ofDrawRectangle(barX, barY, barW * ofClamp(powerCharge / 100.0f, 0.0f, 1.0f), barH);
 	ofNoFill();
 	ofSetColor(80, 235, 255, 160);
 	ofDrawRectangle(barX, barY, barW, barH);
 	ofFill();
 	ofSetColor(255);
-	ofDrawBitmapString(powerCharge >= 100.0f ? "PODER // SPACE PRONTO" : "PODER // " + ofToString((int)powerCharge) + "%", barX, barY + 31);
+	ofDrawBitmapString(powerCharge >= 100.0f ? "ESPECIAL PRONTO" : "ESPECIAL " + ofToString((int)powerCharge) + "%", barX + 12.0f, barY + 14.0f);
 
-	const float effectW = 254.0f;
-	const float effectH = 116.0f;
-	const float effectX = ofGetWidth() - effectW - 18.0f;
-	const float effectY = 18.0f;
-	ofSetColor(4, 0, 22, 145);
-	ofDrawRectangle(effectX, effectY, effectW, effectH);
-	ofSetColor(255, 45, 220, 32);
-	ofDrawRectangle(effectX + effectW - 7.0f, effectY, 7.0f, effectH);
-	ofNoFill();
-	ofSetColor(55, 235, 255, 140);
-	ofDrawRectangle(effectX, effectY, effectW, effectH);
-	ofSetColor(255, 45, 220, 120 * pulse);
-	ofDrawLine(effectX + 18.0f, effectY - 5.0f, effectX + effectW - 18.0f, effectY - 5.0f);
-	ofDrawLine(effectX + 18.0f, effectY + effectH + 5.0f, effectX + effectW - 18.0f, effectY + effectH + 5.0f);
-	ofFill();
-	ofSetColor(255);
-	ofDrawBitmapString("POWER UPS", effectX + 14.0f, effectY + 22.0f);
-	ofSetColor(speedBoostTimer > 0.0f ? ofColor(65, 235, 255) : ofColor(70, 75, 95));
-	ofDrawBitmapString(string("BOOST ") + ofToString(speedBoostTimer, 1) + "s", effectX + 14.0f, effectY + 47.0f);
-	ofSetColor(shieldTimer > 0.0f ? ofColor(75, 255, 130) : ofColor(70, 75, 95));
-	ofDrawBitmapString(string("ESCUDO ") + ofToString(shieldTimer, 1) + "s", effectX + 118.0f, effectY + 47.0f);
-	ofSetColor(heavyShotTimer > 0.0f ? ofColor(255, 155, 45) : ofColor(70, 75, 95));
-	ofDrawBitmapString(string("TIRO x2 ") + ofToString(heavyShotTimer, 1) + "s", effectX + 14.0f, effectY + 70.0f);
-	ofSetColor(powerCharge >= 100.0f ? ofColor(255, 230, 70) : ofColor(70, 75, 95));
-	ofDrawBitmapString(powerCharge >= 100.0f ? "ESPECIAL PRONTO" : "ESPECIAL CARREGANDO", effectX + 14.0f, effectY + 94.0f);
-	ofSetColor(sensorAimReceiver.hasHand() ? ofColor(75, 255, 135) : (sensorAimReceiver.isLocked() ? ofColor(255, 230, 70) : ofColor(70, 75, 95)));
-	ofDrawBitmapString("SENSOR " + sensorAimReceiver.statusText(), effectX + 118.0f, effectY + 94.0f);
+	if (powerCharge >= 100.0f && specialReadyAlertImage.isAllocated()) {
+		const float alertW = std::min(620.0f, ofGetWidth() * 0.34f);
+		const float alertH = alertW * specialReadyAlertImage.getHeight() / specialReadyAlertImage.getWidth();
+		ofSetColor(255);
+		specialReadyAlertImage.draw(ofGetWidth() * 0.5f - alertW * 0.5f, 28.0f, alertW, alertH);
+	}
 
-	if (powerUpNoticeTimer > 0.0f) {
-		const float alpha = ofMap(powerUpNoticeTimer, 0.0f, 2.2f, 0.0f, 255.0f, true);
-		ofSetColor(255, 230, 90, alpha);
-		ofDrawBitmapStringHighlight(lastPowerUpLabel, effectX + 8.0f, effectY + effectH + 35.0f, ofColor(0, 0, 0, 135), ofColor(255, 230, 90, alpha));
+	if (playerShipTuningNoticeTimer > 0.0f) {
+		ofSetColor(90, 255, 165, 230);
+		ofDrawBitmapStringHighlight("POSICAO DA NAVE SALVA", panelX + 24.0f, panelY + panelH + 28.0f, ofColor(0, 0, 0, 130), ofColor(90, 255, 165, 230));
 	}
 
 	drawBossHud();
 
 	if (waveMessageTimer > 0.0f) {
 		ofSetColor(255, 230, 120, ofMap(waveMessageTimer, 0.0f, 1.8f, 0.0f, 255.0f, true));
-		ofDrawBitmapStringHighlight("ONDA " + ofToString(wave), panelX + 18.0f, panelY + panelH + 54.0f, ofColor(0, 0, 0, 130), ofColor(255, 230, 120));
+		ofDrawBitmapStringHighlight("ONDA " + ofToString(wave) + " // " + waveOrigin, panelX + 18.0f, panelY + panelH + 54.0f, ofColor(0, 0, 0, 130), ofColor(255, 230, 120));
 	}
 
 	if (hasHeavyMeteor) {
 		const float blink = ofMap(sinf(ofGetElapsedTimef() * 8.0f), -1.0f, 1.0f, 0.35f, 1.0f);
 		const float warningW = 310.0f;
 		const float warningX = ofGetWidth() - warningW - 18.0f;
-		const float warningY = effectY + effectH + 58.0f;
+		const float warningY = 170.0f;
 		ofNoFill();
 		ofSetLineWidth(2.0f);
 		ofSetColor(255, 35, 30, 180 * blink);
@@ -2442,8 +2688,11 @@ void ofApp::spawnBossOrb() {
 
 void ofApp::spawnBossTarget() {
 	BossTarget target;
-	const float margin = 95.0f;
-	target.position.set(ofRandom(margin, ofGetWidth() - margin), ofRandom(margin + 40.0f, ofGetHeight() - margin));
+	const float centerX = ofGetWidth() * 0.5f;
+	const float centerY = ofGetHeight() * 0.42f;
+	const float rangeX = ofGetWidth() * 0.31f;
+	const float rangeY = ofGetHeight() * 0.22f;
+	target.position.set(ofRandom(centerX - rangeX, centerX + rangeX), ofRandom(centerY - rangeY, centerY + rangeY));
 	target.radius = ofRandom(46.0f, 62.0f);
 	target.duration = ofRandom(2.25f, 3.05f);
 	target.phase = ofRandom(TWO_PI);
@@ -2454,22 +2703,16 @@ void ofApp::spawnBossTarget() {
 void ofApp::spawnPowerUp(bool startFar) {
 	PowerUp powerUp;
 	const float roll = ofRandom(1.0f);
-	if (roll < 0.24f) {
-		powerUp.type = 0;
-		powerUp.color = ofColor(65, 235, 255);
-	} else if (roll < 0.46f) {
-		powerUp.type = 1;
-		powerUp.color = ofColor(75, 255, 130);
-	} else if (roll < 0.72f) {
-		powerUp.type = 2;
-		powerUp.color = ofColor(255, 80, 220);
-	} else if (roll < 0.88f) {
-		powerUp.type = 3;
-		powerUp.color = ofColor(255, 150, 45);
+	if (roll < 0.30f) {
+		powerUp.type = POWERUP_SHIELD;
+	} else if (roll < 0.52f) {
+		powerUp.type = POWERUP_LIFE;
+	} else if (roll < 0.78f) {
+		powerUp.type = POWERUP_HEAVY_SHOT;
 	} else {
-		powerUp.type = 4;
-		powerUp.color = ofColor(255, 230, 70);
+		powerUp.type = POWERUP_SPECIAL_CHARGE;
 	}
+	powerUp.color = powerUpColorForType(powerUp.type);
 
 	const float z = startFar ? ofRandom(farZ * 0.92f, -1050.0f) : ofRandom(-1250.0f, 160.0f);
 	const float depth01 = ofMap(z, farZ, nearZ, 0.0f, 1.0f, true);
@@ -2724,6 +2967,11 @@ void ofApp::updatePowerUps(float dt) {
 		const ofVec2f screen(screen3.x, screen3.y);
 		const float hitRadius = ofLerp(46.0f, 90.0f, depth01);
 		const float neededDwell = speedBoostTimer > 0.0f ? 0.16f : 0.26f;
+		const bool sensorControlActive = sensorAimReceiver.hasHand() || sensorAimReceiver.isLocked();
+		if (sensorControlActive && !isInPlayerActionArea(screen)) {
+			powerUp.dwell = ofClamp(powerUp.dwell - dt * 1.9f, 0.0f, neededDwell);
+			continue;
+		}
 		if (screen.distance(aimPosition) <= hitRadius) {
 			powerUp.dwell += dt;
 			if (powerUp.dwell >= neededDwell) {
@@ -2752,26 +3000,21 @@ void ofApp::collectPowerUp(PowerUp& powerUp) {
 	launchMissileAt(screen, powerUp.color);
 	spawnExplosionParticles(powerUp.position, powerUp.color, 20);
 	score += 75;
-	powerCharge = ofClamp(powerCharge + 10.0f, 0.0f, 100.0f);
-	powerPulse = 0.65f;
 	screenShake = std::max(screenShake, 0.2f);
 
-	if (powerUp.type == 0) {
-		speedBoostTimer = 10.0f;
-		lastPowerUpLabel = "BOOST // LOCK RAPIDO";
-	} else if (powerUp.type == 1) {
+	if (powerUp.type == POWERUP_SHIELD) {
 		shieldTimer = 12.0f;
 		lastPowerUpLabel = "ESCUDO // NAVE PROTEGIDA";
-	} else if (powerUp.type == 2) {
-		lives = std::min(maxLives, lives + 4);
-		lastPowerUpLabel = "VIDA EXTRA // +4";
-	} else if (powerUp.type == 3) {
+	} else if (powerUp.type == POWERUP_LIFE) {
+		lives = std::min(maxLives, lives + 2);
+		lastPowerUpLabel = "VIDA // +2";
+	} else if (powerUp.type == POWERUP_HEAVY_SHOT) {
 		heavyShotTimer = 9.0f;
-		lastPowerUpLabel = "TIRO PESADO // DANO x2";
+		lastPowerUpLabel = "BOOST DE TIRO // DANO x2";
 	} else {
-		powerCharge = 100.0f;
+		powerCharge = ofClamp(powerCharge + 42.0f, 0.0f, 100.0f);
 		powerPulse = 1.0f;
-		lastPowerUpLabel = "PODER MAX // SPACE PRONTO";
+		lastPowerUpLabel = "CARGA ESPECIAL // +42%";
 	}
 
 	powerUpNoticeTimer = 2.2f;
@@ -2784,20 +3027,30 @@ void ofApp::updateSensorAim(float dt) {
 	const bool sensorHasControl = sensorAimReceiver.hasHand() || sensorAimReceiver.isLocked();
 	if (sensorHasControl) {
 		const ofVec2f normalized = sensorAimReceiver.normalizedPosition();
-		const ofVec2f target(
-			ofClamp(normalized.x, 0.0f, 1.0f) * ofGetWidth(),
-			ofClamp(normalized.y, 0.0f, 1.0f) * ofGetHeight()
-		);
+		const float targetShipX = ofMap(ofClamp(normalized.x, 0.0f, 1.0f), 0.0f, 1.0f, -360.0f, 360.0f);
+		const float targetShipY = ofMap(ofClamp(normalized.y, 0.0f, 1.0f), 0.0f, 1.0f, -160.0f, 160.0f);
 
 		if (sensorAimReceiver.hasHand()) {
-			const float k = 1.0f - expf(-22.0f * dt);
-			mousePosition.interpolate(target, ofClamp(k, 0.0f, 1.0f));
+			const float shipK = 1.0f - expf(-sensorShipResponse * dt);
+			sensorShipOffsetX = ofLerp(sensorShipOffsetX, targetShipX, ofClamp(shipK, 0.0f, 1.0f));
+			sensorShipOffsetY = ofLerp(sensorShipOffsetY, targetShipY, ofClamp(shipK, 0.0f, 1.0f));
 		} else {
-			// Se perder a mao, a mira fica cravada na ultima posicao valida.
-			mousePosition = target;
+			sensorShipOffsetX = targetShipX;
+			sensorShipOffsetY = targetShipY;
 		}
+		const ofVec2f shipAimCenter = shipScreenPosition() + ofVec2f(0.0f, -185.0f);
+		const ofVec2f aimOffset(
+			ofMap(ofClamp(normalized.x, 0.0f, 1.0f), 0.0f, 1.0f, -205.0f, 205.0f),
+			ofMap(ofClamp(normalized.y, 0.0f, 1.0f), 0.0f, 1.0f, -235.0f, 90.0f)
+		);
+		const ofVec2f target = shipAimCenter + aimOffset;
+		const float k = 1.0f - expf(-13.0f * dt);
+		mousePosition.interpolate(target, ofClamp(k, 0.0f, 1.0f));
 		sensorAimBlend = ofClamp(sensorAimBlend + dt * 8.0f, 0.0f, 1.0f);
 	} else {
+		const float returnK = 1.0f - expf(-3.0f * dt);
+		sensorShipOffsetX = ofLerp(sensorShipOffsetX, 0.0f, returnK);
+		sensorShipOffsetY = ofLerp(sensorShipOffsetY, 0.0f, returnK);
 		sensorAimBlend = ofClamp(sensorAimBlend - dt * 3.0f, 0.0f, 1.0f);
 	}
 
@@ -2809,14 +3062,20 @@ void ofApp::updateSensorAim(float dt) {
 void ofApp::updateAimAssist(float dt) {
 	hasAssistedTarget = false;
 	assistedTarget = mousePosition;
+	const bool sensorControlActive = sensorAimReceiver.hasHand() || sensorAimReceiver.isLocked();
+	const float sensorAssistRadius = 999999.0f;
+	const float activeAssistRadius = sensorControlActive ? sensorAssistRadius : aimAssistRadius;
 
-	float bestDistance = aimAssistRadius;
+	float bestDistance = activeAssistRadius;
 	for (const auto& meteor : meteors) {
 		if (meteor.exploding) {
 			continue;
 		}
 
 		const ofVec2f screen = screenPositionFor(meteor);
+		if (sensorControlActive && !isInPlayerActionArea(screen)) {
+			continue;
+		}
 		const float distance = screen.distance(mousePosition);
 		if (distance < bestDistance) {
 			bestDistance = distance;
@@ -2831,6 +3090,9 @@ void ofApp::updateAimAssist(float dt) {
 		}
 		const glm::vec3 screen3 = camera.worldToScreen(glm::vec3(powerUp.position.x, powerUp.position.y, powerUp.position.z));
 		const ofVec2f screen(screen3.x, screen3.y);
+		if (sensorControlActive && !isInPlayerActionArea(screen)) {
+			continue;
+		}
 		const float distance = screen.distance(mousePosition);
 		if (distance < bestDistance) {
 			bestDistance = distance;
@@ -2840,13 +3102,18 @@ void ofApp::updateAimAssist(float dt) {
 	}
 
 	if (bossActive) {
-		if (bossVulnerable) {
-			const ofVec2f screen = bossScreenPosition();
-			const float distance = screen.distance(mousePosition);
-			if (distance < bestDistance) {
-				bestDistance = distance;
-				assistedTarget = screen;
-				hasAssistedTarget = true;
+		if (!bossVulnerable) {
+			for (const auto& target : bossTargets) {
+				if (target.resolved) {
+					continue;
+				}
+				const float urgency = 1.0f + ofClamp(target.age / target.duration, 0.0f, 1.0f) * 2.4f;
+				const float distance = target.position.distance(mousePosition) * 0.18f / urgency;
+				if (distance < bestDistance) {
+					bestDistance = distance;
+					assistedTarget = target.position;
+					hasAssistedTarget = true;
+				}
 			}
 		}
 
@@ -2856,22 +3123,67 @@ void ofApp::updateAimAssist(float dt) {
 			}
 			const glm::vec3 screen3 = camera.worldToScreen(glm::vec3(orb.position.x, orb.position.y, orb.position.z));
 			const ofVec2f screen(screen3.x, screen3.y);
-			const float distance = screen.distance(mousePosition);
+			const float distance = screen.distance(mousePosition) * (bossVulnerable ? 1.0f : 0.45f);
 			if (distance < bestDistance) {
 				bestDistance = distance;
 				assistedTarget = screen;
 				hasAssistedTarget = true;
 			}
 		}
+
+		for (const auto& target : bossTargets) {
+			if (target.resolved) {
+				continue;
+			}
+			const float urgency = 1.0f + ofClamp(target.age / target.duration, 0.0f, 1.0f) * 1.8f;
+			const float distance = target.position.distance(mousePosition) / urgency;
+			if (distance < bestDistance) {
+				bestDistance = distance;
+				assistedTarget = target.position;
+				hasAssistedTarget = true;
+			}
+		}
+	}
+
+	if (!sensorControlActive) {
+		if (bossActive) {
+			if (bossVulnerable) {
+				const ofVec2f screen = bossScreenPosition();
+				const float distance = screen.distance(mousePosition);
+				if (distance < bestDistance) {
+					bestDistance = distance;
+					assistedTarget = screen;
+					hasAssistedTarget = true;
+				}
+			}
+
+			for (const auto& orb : bossOrbs) {
+				if (orb.exploding) {
+					continue;
+				}
+				const glm::vec3 screen3 = camera.worldToScreen(glm::vec3(orb.position.x, orb.position.y, orb.position.z));
+				const ofVec2f screen(screen3.x, screen3.y);
+				const float distance = screen.distance(mousePosition);
+				if (distance < bestDistance) {
+					bestDistance = distance;
+					assistedTarget = screen;
+					hasAssistedTarget = true;
+				}
+			}
+		}
 	}
 
 	ofVec2f desired = mousePosition;
 	if (hasAssistedTarget) {
-		const float closeness = 1.0f - ofClamp(bestDistance / aimAssistRadius, 0.0f, 1.0f);
-		desired = mousePosition.getInterpolated(assistedTarget, aimAssistStrength * closeness);
+		if (sensorControlActive) {
+			desired = mousePosition.getInterpolated(assistedTarget, sensorTargetBlend);
+		} else {
+			const float closeness = 1.0f - ofClamp(bestDistance / aimAssistRadius, 0.0f, 1.0f);
+			desired = mousePosition.getInterpolated(assistedTarget, aimAssistStrength * closeness);
+		}
 	}
 
-	const float k = 1.0f - expf(-18.0f * dt);
+	const float k = 1.0f - expf((sensorControlActive ? -sensorAimResponse : -18.0f) * dt);
 	aimPosition.interpolate(desired, ofClamp(k, 0.0f, 1.0f));
 	waveMessageTimer = ofClamp(waveMessageTimer - dt, 0.0f, 2.0f);
 }
@@ -2880,7 +3192,8 @@ float ofApp::currentDwellProgress() const {
 	float best = 0.0f;
 	for (const auto& meteor : meteors) {
 		if (!meteor.exploding && isMouseOver(meteor)) {
-			const float activeDwellToExplode = speedBoostTimer > 0.0f ? dwellToExplode * 0.58f : dwellToExplode;
+			const float baseDwell = meteor.heavy ? dwellToExplode * 0.62f : dwellToExplode;
+			const float activeDwellToExplode = speedBoostTimer > 0.0f ? baseDwell * 0.58f : baseDwell;
 			best = max(best, meteor.dwell / activeDwellToExplode);
 		}
 	}
@@ -2913,6 +3226,9 @@ bool ofApp::isMouseOver(const Meteor& meteor) const {
 	}
 
 	const ofVec2f screen = screenPositionFor(meteor);
+	if (sensorAimReceiver.hasHand() || sensorAimReceiver.isLocked()) {
+		return isInPlayerActionArea(screen) && hasAssistedTarget && screen.distance(assistedTarget) <= 2.0f;
+	}
 	const float distance = screen.distance(aimPosition);
 	return distance <= hitRadiusFor(meteor);
 }
@@ -2920,6 +3236,20 @@ bool ofApp::isMouseOver(const Meteor& meteor) const {
 ofVec2f ofApp::screenPositionFor(const Meteor& meteor) const {
 	const glm::vec3 screen = camera.worldToScreen(glm::vec3(meteor.position.x, meteor.position.y, meteor.position.z));
 	return ofVec2f(screen.x, screen.y);
+}
+
+ofVec2f ofApp::playerActionCenter() const {
+	if (sensorAimReceiver.hasHand() || sensorAimReceiver.isLocked()) {
+		return shipScreenPosition() + ofVec2f(0.0f, -320.0f);
+	}
+	return mousePosition;
+}
+
+bool ofApp::isInPlayerActionArea(const ofVec2f& screen) const {
+	const ofVec2f center = playerActionCenter();
+	const float nx = (screen.x - center.x) / playerActionHalfWidth;
+	const float ny = (screen.y - center.y) / playerActionHalfHeight;
+	return (nx * nx + ny * ny) <= 1.0f;
 }
 
 ofVec3f ofApp::bossWorldPosition() const {
@@ -2937,7 +3267,7 @@ ofVec2f ofApp::bossScreenPosition() const {
 }
 
 ofVec2f ofApp::shipScreenPosition() const {
-	const glm::vec3 screen = camera.worldToScreen(glm::vec3(0, -350, 520));
+	const glm::vec3 screen = camera.worldToScreen(glm::vec3(playerShipOffsetX + sensorShipOffsetX, -210 + playerShipOffsetY + sensorShipOffsetY, 405 + playerShipOffsetZ));
 	return ofVec2f(screen.x, screen.y);
 }
 
